@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Manifest einbinden -->
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Icons (für Homescreen/App) -->
+  <link rel="icon" href="icon-192.png" type="image/png">
+
+  <title>Timeline Karten</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: sans-serif;
+      background: #f9fafb;
+      padding-bottom: 140px;
+    }
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin: 1rem;
+    }
+    .timeline {
+      max-width: 700px;
+      margin: 0 auto;
+      padding: 1rem;
+    }
+    .card-container {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .drag-handle {
+      color: #9ca3af;
+      user-select: none;
+      cursor: grab;
+      font-size: 1.2rem;
+    }
+    .card {
+      flex: 1;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 1rem;
+      background: white;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+    }
+    .card-text {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-weight: 500;
+      color: #111827;
+    }
+    .card-actions button {
+      margin-left: 0.25rem;
+      padding: 0.25rem 0.5rem;
+      font-size: 0.8rem;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      background: #fff;
+      cursor: pointer;
+    }
+    .card-actions button:hover {
+      background: #f3f4f6;
+    }
+    .delete-btn {
+      background: none;
+      border: none;
+      color: #b91c1c;
+      cursor: pointer;
+      text-decoration: underline;
+      font-size: 0.8rem;
+    }
+    .control-panel {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #fff;
+      border-top: 1px solid #e5e7eb;
+      padding: 1rem;
+      box-shadow: 0 -2px 8px rgba(0,0,0,0.05);
+    }
+    .control-panel-content {
+      max-width: 700px;
+      margin: 0 auto;
+      display: flex;
+      gap: 1rem;
+      align-items: flex-start;
+    }
+    .control-panel input[type="color"] {
+      width: 40px;
+      height: 40px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      padding: 0;
+    }
+    .control-panel textarea {
+      flex: 1;
+      resize: none;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 0.5rem;
+    }
+    .control-panel button {
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .add-btn {
+      background: #4f46e5;
+      color: white;
+    }
+    .reset-btn {
+      background: #f3f4f6;
+      border: 1px solid #d1d5db;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <h1>Timeline Karten</h1>
+  <div class="timeline" id="timeline"></div>
+
+  <div class="control-panel">
+    <div class="control-panel-content">
+      <div>
+        <label for="colorPicker">Farbe</label><br>
+        <input type="color" id="colorPicker" value="#60a5fa">
+      </div>
+      <textarea id="cardText" rows="2" placeholder="Text für neue Karte..."></textarea>
+      <div>
+        <button class="add-btn" id="addCard">Karte hinzufügen</button><br><br>
+        <button class="reset-btn" id="resetForm">Zurücksetzen</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const timeline = document.getElementById('timeline');
+    const addBtn = document.getElementById('addCard');
+    const resetBtn = document.getElementById('resetForm');
+    const colorPicker = document.getElementById('colorPicker');
+    const cardText = document.getElementById('cardText');
+
+    let cards = JSON.parse(localStorage.getItem('timeline_cards_v1')) || [];
+
+    function saveCards() {
+      localStorage.setItem('timeline_cards_v1', JSON.stringify(cards));
+    }
+
+    function renderCards() {
+      timeline.innerHTML = '';
+      if (cards.length === 0) {
+        const msg = document.createElement('div');
+        msg.style.color = '#6b7280';
+        msg.textContent = 'Noch keine Karten. Erstelle eine neue Karte im unteren Bedienfeld.';
+        timeline.appendChild(msg);
+        return;
+      }
+      cards.forEach((card, i) => {
+        const container = document.createElement('div');
+        container.className = 'card-container';
+        container.draggable = true;
+
+        container.addEventListener('dragstart', (e) => {
+          e.dataTransfer.setData('text/plain', i);
+        });
+        container.addEventListener('dragover', (e) => {
+          e.preventDefault();
+        });
+        container.addEventListener('drop', (e) => {
+          e.preventDefault();
+          const from = parseInt(e.dataTransfer.getData('text/plain'));
+          const to = i;
+          if (from === to) return;
+          const [moved] = cards.splice(from, 1);
+          cards.splice(to, 0, moved);
+          saveCards();
+          renderCards();
+        });
+
+        const handle = document.createElement('div');
+        handle.className = 'drag-handle';
+        handle.textContent = '⋮⋮';
+
+        const cardEl = document.createElement('div');
+        cardEl.className = 'card';
+        cardEl.style.backgroundColor = card.color;
+
+        const textEl = document.createElement('div');
+        textEl.className = 'card-text';
+        textEl.textContent = card.text;
+
+        const actions = document.createElement('div');
+        actions.className = 'card-actions';
+
+        const upBtn = document.createElement('button');
+        upBtn.textContent = '▲';
+        upBtn.onclick = () => {
+          if (i <= 0) return;
+          [cards[i-1], cards[i]] = [cards[i], cards[i-1]];
+          saveCards();
+          renderCards();
+        };
+
+        const downBtn = document.createElement('button');
+        downBtn.textContent = '▼';
+        downBtn.onclick = () => {
+          if (i >= cards.length-1) return;
+          [cards[i+1], cards[i]] = [cards[i], cards[i+1]];
+          saveCards();
+          renderCards();
+        };
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'delete-btn';
+        delBtn.textContent = 'Löschen';
+        delBtn.onclick = () => {
+          cards = cards.filter(c => c.id !== card.id);
+          saveCards();
+          renderCards();
+        };
+
+        actions.appendChild(upBtn);
+        actions.appendChild(downBtn);
+        actions.appendChild(delBtn);
+
+        cardEl.appendChild(textEl);
+        cardEl.appendChild(actions);
+
+        container.appendChild(handle);
+        container.appendChild(cardEl);
+        timeline.appendChild(container);
+      });
+    }
+
+    addBtn.onclick = () => {
+      const text = cardText.value.trim();
+      if (!text) return;
+      cards.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2,9), text, color: colorPicker.value });
+      saveCards();
+      renderCards();
+      cardText.value = '';
+    };
+
+    resetBtn.onclick = () => {
+      cardText.value = '';
+      colorPicker.value = '#60a5fa';
+    };
+
+    renderCards();
+
+   
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js")
+      .then(() => console.log("Service Worker registriert"))
+      .catch((err) => console.error("SW Fehler:", err));
+  }
+
+
+  </script>
+</body>
+</html>
